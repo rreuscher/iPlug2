@@ -984,6 +984,11 @@ static CVReturn displayLinkCallback(CVDisplayLinkRef displayLink, const CVTimeSt
   if (mTextFieldView) [self endUserInput ];
   IMouseInfo info = [self getMouseLeft:pEvent];
   float d = [pEvent deltaY];
+  // R2Pins (UMasterK): with Shift held macOS turns a mouse wheel into a horizontal scroll; pass that on as the wheel
+  if (d == 0.f && info.ms.S) d = [pEvent deltaX];
+  // R2Pins (UMasterK): a mouse wheel (no precise deltas) is one step per click, as on Windows; macOS scales the first
+  // clicks down to fractions (0.1), so it took several clicks to move a value. Trackpads keep their fine deltas.
+  if (d != 0.f && ![pEvent hasPreciseScrollingDeltas]) d = d > 0.f ? 1.f : -1.f;
   if (mGraphics)
     mGraphics->OnMouseWheel(info.x, info.y, info.ms, d);
 }

@@ -101,6 +101,19 @@ void IPlugVST3ProcessorBase::ProcessMidiIn(IEventList* pEventList, IPlugQueue<IM
             processorQueue.Push(msg);
             break;
           }
+          // R2Pins (UMasterK, 7 Dec 2026): JUCE hosts (Gig Performer) send poly aftertouch to a plugin's input as a legacy
+          // MIDI CC event with kCtrlPolyPressure (value = note, value2 = pressure), not as kPolyPressureEvent. Only poly
+          // pressure: CCs, channel aftertouch and pitch bend arrive through IMidiMapping and would come twice.
+          case Event::kLegacyMIDICCOutEvent:
+          {
+            if (event.midiCCOut.controlNumber == ControllerNumbers::kCtrlPolyPressure)
+            {
+              msg.MakePolyATMsg(event.midiCCOut.value, event.midiCCOut.value2, event.sampleOffset, event.midiCCOut.channel);
+              ProcessMidiMsg(msg);
+              processorQueue.Push(msg);
+            }
+            break;
+          }
           case Event::kDataEvent:
           {
             ISysEx syx = ISysEx(event.sampleOffset, event.data.bytes, event.data.size);
