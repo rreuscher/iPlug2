@@ -429,6 +429,12 @@ if(NOT TARGET iPlug2::IGraphics::Skia::GL3)
     target_link_libraries(iPlug2::IGraphics::Skia::GL3 INTERFACE
       "-framework OpenGL"
     )
+  elseif(WIN32)
+    # R2Pins (MasterK): Skia/GL3 on Windows, as NanoVG::GL3 (IGraphicsWin.cpp does #include "glad.c")
+    target_include_directories(iPlug2::IGraphics::Skia::GL3 INTERFACE
+      ${IGRAPHICS_DEPS_DIR}/glad_GL3/include
+      ${IGRAPHICS_DEPS_DIR}/glad_GL3/src
+    )
   elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_include_directories(iPlug2::IGraphics::Skia::GL3 INTERFACE
       ${IGRAPHICS_DEPS_DIR}/glad_GL3/include)
