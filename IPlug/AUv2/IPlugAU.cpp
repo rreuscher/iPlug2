@@ -1070,10 +1070,28 @@ OSStatus IPlugAU::GetProperty(AudioUnitPropertyID propID, AudioUnitScope scope, 
       }
       else
       {
-        CFStringRef outputName = CFSTR("midiOut");
-        CFArrayRef array = CFArrayCreate(kCFAllocatorDefault, (const void**) &outputName, 1, nullptr);
-        CFRelease(outputName);
-        *((CFArrayRef*) pData) = array;
+        // R2Pins (multi-bus MIDI): one name per MIDI output; the host passes the index back as midiOutNum
+        const int nOut = NMidiBuses(ERoute::kOutput);
+        if (nOut == 1)
+        {
+          CFStringRef outputName = CFSTR("midiOut");
+          CFArrayRef array = CFArrayCreate(kCFAllocatorDefault, (const void**) &outputName, 1, nullptr);
+          CFRelease(outputName);
+          *((CFArrayRef*) pData) = array;
+        }
+        else
+        {
+          CFMutableArrayRef array = CFArrayCreateMutable(kCFAllocatorDefault, nOut, &kCFTypeArrayCallBacks);
+          WDL_String name;
+          for (int b = 0; b < nOut; b++)
+          {
+            GetMidiBusName(ERoute::kOutput, b, name);
+            CFStringRef outputName = CFStringCreateWithCString(kCFAllocatorDefault, name.Get(), kCFStringEncodingUTF8);
+            CFArrayAppendValue(array, outputName);
+            CFRelease(outputName);
+          }
+          *((CFArrayRef*) pData) = array;
+        }
       }
       return noErr;
     }
@@ -2065,7 +2083,9 @@ bool IPlugAU::SendMidiMsg(const IMidiMsg& msg)
   
   if(mMidiCallback.midiOutputCallback)
   {
-    OSStatus status = mMidiCallback.midiOutputCallback(mMidiCallback.userData, &mLastRenderTimeStamp, 0, &packetList);
+    // R2Pins (multi-bus MIDI): msg.mBus selects the MIDI output
+    const UInt32 midiOutNum = msg.mBus < NMidiBuses(ERoute::kOutput) ? msg.mBus : NMidiBuses(ERoute::kOutput) - 1;
+    OSStatus status = mMidiCallback.midiOutputCallback(mMidiCallback.userData, &mLastRenderTimeStamp, midiOutNum, &packetList);
     
     if (status == noErr)
       return true;
@@ -2080,6 +2100,15 @@ bool IPlugAU::SendMidiMsgs(WDL_TypedBuf<IMidiMsg>& msgs)
   
   if(mMidiCallback.midiOutputCallback == nullptr)
     return false;
+
+  // R2Pins (multi-bus MIDI): with several outputs, send message by message so each goes to its own output
+  if (NMidiBuses(ERoute::kOutput) > 1)
+  {
+    result = true;
+    for (int i = 0; i < msgs.GetSize(); ++i)
+      result = SendMidiMsg(msgs.Get()[i]) && result;
+    return result;
+  }
   
   WDL_HeapBuf heapBuf;
   MIDIPacketList* pPktlist = (MIDIPacketList*) heapBuf.ResizeOK(msgs.GetSize() * 3);

@@ -229,6 +229,30 @@ public:
   /** @return \c true if the plug-in was configured to receive midi at compile time */
   bool DoesMIDIOut() const { return mDoesMIDIOut; }
   
+  /** R2Pins (multi-bus MIDI): set the number of MIDI input or output buses (ports), 1 to kMaxMidiBuses. Call it in the
+   * plug-in's constructor, before the host asks for the buses. Supported by VST3 (in and out), AUv2 (out only) and AUv3
+   * (out; in as far as the host sends cable numbers). IMidiMsg::mBus says which bus a message came in on / goes out to. */
+  void SetNMidiBuses(ERoute direction, int nBuses)
+  {
+    nBuses = nBuses < 1 ? 1 : (nBuses > kMaxMidiBuses ? kMaxMidiBuses : nBuses);
+    (direction == ERoute::kInput ? mNMidiInBuses : mNMidiOutBuses) = nBuses;
+  }
+
+  /** @return The number of MIDI input or output buses (1 unless SetNMidiBuses() was called) */
+  int NMidiBuses(ERoute direction) const { return direction == ERoute::kInput ? mNMidiInBuses : mNMidiOutBuses; }
+
+  /** Override to name the MIDI buses. Default: "MIDI Input"/"MIDI Output" for a single bus, else "MIDI In 1", "MIDI Out 2"...
+   * @param direction Input or output @param busIdx The bus index @param str The name */
+  virtual void GetMidiBusName(ERoute direction, int busIdx, WDL_String& str) const
+  {
+    if (NMidiBuses(direction) == 1)
+      str.Set(direction == ERoute::kInput ? "MIDI Input" : "MIDI Output");
+    else
+      str.SetFormatted(32, direction == ERoute::kInput ? "MIDI In %i" : "MIDI Out %i", busIdx + 1);
+  }
+
+  static constexpr int kMaxMidiBuses = 16;
+
   /** @return \c true if the plug-in was configured to support midi polyphonic expression at compile time */
   bool DoesMPE() const { return mDoesMPE; }
 
@@ -293,6 +317,9 @@ private:
   bool mDoesMIDIIn;
   /** \c true if the plug-in produces MIDI output */
   bool mDoesMIDIOut;
+  /** R2Pins: number of MIDI input / output buses */
+  int mNMidiInBuses = 1;
+  int mNMidiOutBuses = 1;
   /** \c true if the plug-in supports MIDI Polyphonic Expression */
   bool mDoesMPE;
   /** Plug-in latency (in samples) */

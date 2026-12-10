@@ -57,7 +57,9 @@ bool IPlugAUv3::SendMidiMsg(const IMidiMsg& msg)
   
   int64_t sampleTime = mLastTimeStamp.mSampleTime + msg.mOffset;
   
-  return [(__bridge IPLUG_AUAUDIOUNIT*) mAUAudioUnit sendMidiData: sampleTime : sizeof(data) : data];
+  // R2Pins (multi-bus MIDI): msg.mBus is the output cable
+  const uint8_t cable = msg.mBus < NMidiBuses(ERoute::kOutput) ? msg.mBus : NMidiBuses(ERoute::kOutput) - 1;
+  return [(__bridge IPLUG_AUAUDIOUNIT*) mAUAudioUnit sendMidiData: sampleTime cable:cable : sizeof(data) : data];
 }
 
 //bool IPlugAUv3::SendMidiMsgs(WDL_TypedBuf<IMidiMsg>& msgs)
@@ -149,6 +151,8 @@ void IPlugAUv3::ProcessWithEvents(AudioTimeStamp const* pTimestamp, uint32_t fra
         const AUMIDIEvent& midiEvent = pEvent->MIDI;
 
         midiMsg = {static_cast<int>(midiEvent.eventSampleTime - now), midiEvent.data[0], midiEvent.data[1], midiEvent.data[2] };
+        // R2Pins (multi-bus MIDI): the host's cable number as the input bus
+        midiMsg.mBus = midiEvent.cable < NMidiBuses(ERoute::kInput) ? midiEvent.cable : NMidiBuses(ERoute::kInput) - 1;
         ProcessMidiMsg(midiMsg);
         mMidiMsgsFromProcessor.Push(midiMsg);
       }

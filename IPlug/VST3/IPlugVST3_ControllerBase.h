@@ -32,7 +32,7 @@ public:
   IPlugVST3ControllerBase(const IPlugVST3ControllerBase&) = delete;
   IPlugVST3ControllerBase& operator=(const IPlugVST3ControllerBase&) = delete;
     
-  void Initialize(IPlugAPIBase* pPlug, bool plugIsInstrument, bool midiIn)
+  void Initialize(IPlugAPIBase* pPlug, bool plugIsInstrument, bool midiIn, int nMidiInBuses = 1 /* R2Pins (multi-bus MIDI) */)
   {
     Steinberg::Vst::EditControllerEx1* pEditController = dynamic_cast<Steinberg::Vst::EditControllerEx1*>(pPlug);
 
@@ -131,9 +131,14 @@ public:
       WDL_String chanGroupStr;
       Steinberg::Vst::UnitID midiCCsUnitID = unitID;
 
-      for (int chan = 0; chan < VST3_NUM_CC_CHANS; chan++)
+      // R2Pins (multi-bus MIDI): one block of CC parameters per MIDI input bus; bus 0 keeps the original tags and names
+      for (int busChan = 0; busChan < nMidiInBuses * VST3_NUM_CC_CHANS; busChan++)
       {
-        chanGroupStr.SetFormatted(32, "CH%i", chan + 1);
+        const int chan = busChan % VST3_NUM_CC_CHANS;
+        if (busChan < VST3_NUM_CC_CHANS)
+          chanGroupStr.SetFormatted(32, "CH%i", chan + 1);
+        else
+          chanGroupStr.SetFormatted(32, "BUS%i CH%i", busChan / VST3_NUM_CC_CHANS + 1, chan + 1);
 
         unitInfo.id = unitID = pEditController->getUnitCount() + 1;
         unitInfo.parentUnitId = midiCCsUnitID;

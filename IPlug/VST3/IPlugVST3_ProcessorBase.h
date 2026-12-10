@@ -90,14 +90,40 @@ public:
       pPlug->addAudioOutput(tmpStringBuf, Steinberg::Vst::SpeakerArr::kEmpty, Steinberg::Vst::BusTypes::kMain, flags);
     }
     
+    // R2Pins (multi-bus MIDI): one event bus per MIDI bus, see IPlugProcessor::SetNMidiBuses()
+    WDL_String midiBusName;
     if (DoesMIDIIn())
-      pPlug->addEventInput(STR16("MIDI Input"), VST3_NUM_MIDI_IN_CHANS);
+    {
+      for (int b = 0; b < NMidiBuses(ERoute::kInput); b++)
+      {
+        GetMidiBusName(ERoute::kInput, b, midiBusName);
+        Steinberg::UString(tmpStringBuf, 128).fromAscii(midiBusName.Get(), 128);
+        pPlug->addEventInput(tmpStringBuf, VST3_NUM_MIDI_IN_CHANS);
+      }
+    }
     
     if (DoesMIDIOut())
-      pPlug->addEventOutput(STR16("MIDI Output"), VST3_NUM_MIDI_OUT_CHANS);
+    {
+      for (int b = 0; b < NMidiBuses(ERoute::kOutput); b++)
+      {
+        GetMidiBusName(ERoute::kOutput, b, midiBusName);
+        Steinberg::UString(tmpStringBuf, 128).fromAscii(midiBusName.Get(), 128);
+        pPlug->addEventOutput(tmpStringBuf, VST3_NUM_MIDI_OUT_CHANS);
+      }
+    }
   }
   
   // MIDI Processing
+  /** R2Pins (multi-bus MIDI): a host bus index as IMidiMsg::mBus, clamped to the declared input buses */
+  uint8_t MidiBusIndex(int busIndex) const
+  {
+    return static_cast<uint8_t>(busIndex < 0 ? 0 : (busIndex >= NMidiBuses(ERoute::kInput) ? NMidiBuses(ERoute::kInput) - 1 : busIndex));
+  }
+  /** R2Pins (multi-bus MIDI): IMidiMsg::mBus as a host output bus index, clamped to the declared output buses */
+  Steinberg::int32 MidiOutBusIndex(uint8_t bus) const
+  {
+    return bus >= NMidiBuses(ERoute::kOutput) ? NMidiBuses(ERoute::kOutput) - 1 : bus;
+  }
   void ProcessMidiIn(Steinberg::Vst::IEventList* pEventList, IPlugQueue<IMidiMsg>& editorQueue, IPlugQueue<IMidiMsg>& processorQueue);
   void ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, SysExData& sysExBuf, Steinberg::Vst::IEventList* pOutputEvents, Steinberg::int32 numSamples);
   

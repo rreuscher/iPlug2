@@ -217,7 +217,15 @@ static AUAudioUnitPreset* NewAUPreset(NSInteger number, NSString* pName)
   NSMutableArray* midiOutputNames = [[NSMutableArray<NSString*> alloc] init];
   
   if (mPlug->DoesMIDIOut())
-    [midiOutputNames addObject:@"MIDI Output"];
+  {
+    // R2Pins (multi-bus MIDI): one name per MIDI output; the index is the cable number of midiOutputEventBlock
+    WDL_String name;
+    for (int b = 0; b < mPlug->NMidiBuses(ERoute::kOutput); b++)
+    {
+      mPlug->GetMidiBusName(ERoute::kOutput, b, name);
+      [midiOutputNames addObject:[NSString stringWithUTF8String:name.Get()]];
+    }
+  }
   
   mMidiOutputNames = midiOutputNames;
 
@@ -858,9 +866,15 @@ static AUAudioUnitPreset* NewAUPreset(NSInteger number, NSString* pName)
 
 - (bool) sendMidiData:(int64_t) sampleTime : (NSInteger) length : (const uint8_t*) midiBytes
 {
+  return [self sendMidiData:sampleTime cable:0 : length : midiBytes];
+}
+
+// R2Pins (multi-bus MIDI): cable = index into MIDIOutputNames
+- (bool) sendMidiData:(int64_t) sampleTime cable:(uint8_t) cable : (NSInteger) length : (const uint8_t*) midiBytes
+{
   if (mMidiOutputEventBlock)
   {
-    OSStatus status = mMidiOutputEventBlock(sampleTime, 0, length, midiBytes);
+    OSStatus status = mMidiOutputEventBlock(sampleTime, cable, length, midiBytes);
     
     if (status == noErr)
       return true;

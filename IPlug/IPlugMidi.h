@@ -31,6 +31,10 @@ struct IMidiMsg
 {
   int mOffset;
   uint8_t mStatus, mData1, mData2;
+  /** R2Pins (multi-bus MIDI): the MIDI bus (port) this message came in on or goes out to, 0 = first bus.
+   * Fills the struct's padding, so sizeof(IMidiMsg) is unchanged. Make...() and Clear() reset it to 0: set it after them.
+   * Single-bus plug-ins never touch it. */
+  uint8_t mBus = 0;
   
   /** Constants for the status byte of a MIDI message */
   enum EStatusMsg
@@ -135,6 +139,7 @@ struct IMidiMsg
   , mStatus(status)
   , mData1(data1)
   , mData2(data2)
+  , mBus(0)
   {}
   
   /** Make a Note On message
@@ -359,6 +364,7 @@ struct IMidiMsg
   {
     mOffset = 0;
     mStatus = mData1 = mData2 = 0;
+    mBus = 0;
   }
   
   /** Get the Status Message as a CString

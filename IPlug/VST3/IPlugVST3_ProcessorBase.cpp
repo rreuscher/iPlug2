@@ -82,6 +82,7 @@ void IPlugVST3ProcessorBase::ProcessMidiIn(IEventList* pEventList, IPlugQueue<IM
           case Event::kNoteOnEvent:
           {
             msg.MakeNoteOnMsg(event.noteOn.pitch, event.noteOn.velocity * 127, event.sampleOffset, event.noteOn.channel);
+            msg.mBus = MidiBusIndex(event.busIndex);
             ProcessMidiMsg(msg);
             processorQueue.Push(msg);
             break;
@@ -90,6 +91,7 @@ void IPlugVST3ProcessorBase::ProcessMidiIn(IEventList* pEventList, IPlugQueue<IM
           case Event::kNoteOffEvent:
           {
             msg.MakeNoteOffMsg(event.noteOff.pitch, event.sampleOffset, event.noteOff.channel);
+            msg.mBus = MidiBusIndex(event.busIndex);
             ProcessMidiMsg(msg);
             processorQueue.Push(msg);
             break;
@@ -97,6 +99,7 @@ void IPlugVST3ProcessorBase::ProcessMidiIn(IEventList* pEventList, IPlugQueue<IM
           case Event::kPolyPressureEvent:
           {
             msg.MakePolyATMsg(event.polyPressure.pitch, event.polyPressure.pressure * 127., event.sampleOffset, event.polyPressure.channel);
+            msg.mBus = MidiBusIndex(event.busIndex);
             ProcessMidiMsg(msg);
             processorQueue.Push(msg);
             break;
@@ -109,6 +112,7 @@ void IPlugVST3ProcessorBase::ProcessMidiIn(IEventList* pEventList, IPlugQueue<IM
             if (event.midiCCOut.controlNumber == ControllerNumbers::kCtrlPolyPressure)
             {
               msg.MakePolyATMsg(event.midiCCOut.value, event.midiCCOut.value2, event.sampleOffset, event.midiCCOut.channel);
+              msg.mBus = MidiBusIndex(event.busIndex);
               ProcessMidiMsg(msg);
               processorQueue.Push(msg);
             }
@@ -144,7 +148,7 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
 
       if (msg.StatusMsg() == IMidiMsg::kNoteOn)
       {
-        Helpers::init(toAdd, Event::kNoteOnEvent, 0 /*bus id*/, msg.mOffset);
+        Helpers::init(toAdd, Event::kNoteOnEvent, MidiOutBusIndex(msg.mBus) /*bus id*/, msg.mOffset);
 
         toAdd.noteOn.channel = msg.Channel();
         toAdd.noteOn.pitch = msg.NoteNumber();
@@ -154,7 +158,7 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
       }
       else if (msg.StatusMsg() == IMidiMsg::kNoteOff)
       {
-        Helpers::init(toAdd, Event::kNoteOffEvent, 0 /*bus id*/, msg.mOffset);
+        Helpers::init(toAdd, Event::kNoteOffEvent, MidiOutBusIndex(msg.mBus) /*bus id*/, msg.mOffset);
 
         toAdd.noteOff.channel = msg.Channel();
         toAdd.noteOff.pitch = msg.NoteNumber();
@@ -165,24 +169,28 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
       { 
         Helpers::initLegacyMIDICCOutEvent(toAdd, ControllerNumbers::kCtrlPolyPressure, msg.Channel(), msg.mData1, msg.mData2);
         toAdd.sampleOffset = msg.mOffset;
+        toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
         pOutputEvents->addEvent(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kChannelAftertouch)
       {
         Helpers::initLegacyMIDICCOutEvent(toAdd, ControllerNumbers::kAfterTouch, msg.Channel(), msg.mData1, msg.mData2);
         toAdd.sampleOffset = msg.mOffset;
+        toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
         pOutputEvents->addEvent(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kProgramChange)
       {
         Helpers::initLegacyMIDICCOutEvent(toAdd, ControllerNumbers::kCtrlProgramChange, msg.Channel(), msg.Program(), 0);
         toAdd.sampleOffset = msg.mOffset;
+        toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
         pOutputEvents->addEvent(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kControlChange)
       {
         Helpers::initLegacyMIDICCOutEvent(toAdd, msg.mData1, msg.Channel(), msg.mData2, 0 /* value2?*/);
         toAdd.sampleOffset = msg.mOffset;
+        toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
         pOutputEvents->addEvent(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kPitchWheel)
@@ -194,6 +202,7 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
         int tmp = std::clamp(static_cast<int>((msg.PitchWheel() + 1.0) * 8192.0), 0, 16383);
         toAdd.midiCCOut.value = (tmp & 0x7F);
         toAdd.midiCCOut.value2 = ((tmp >> 7) & 0x7F);
+        toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
         pOutputEvents->addEvent(toAdd);
       }
 
@@ -333,6 +342,9 @@ void IPlugVST3ProcessorBase::ProcessParameterChanges(ProcessData& data, IPlugQue
               else if (idx >= kMIDICCParamStartIdx)
               {
                 int index = idx - kMIDICCParamStartIdx;
+                // R2Pins (multi-bus MIDI): each input bus has its own block of VST3_NUM_CC_CHANS * kCountCtrlNumber tags
+                const int bus = index / (VST3_NUM_CC_CHANS * kCountCtrlNumber);
+                index %= (VST3_NUM_CC_CHANS * kCountCtrlNumber);
                 int channel = index / kCountCtrlNumber;
                 int ctrlr = index % kCountCtrlNumber;
 
@@ -344,6 +356,7 @@ void IPlugVST3ProcessorBase::ProcessParameterChanges(ProcessData& data, IPlugQue
                   msg.MakePitchWheelMsg((value * 2.)-1., channel, offsetSamples);
                 else
                   msg.MakeControlChangeMsg((IMidiMsg::EControlChangeMsg) ctrlr, value, channel, offsetSamples);
+                msg.mBus = MidiBusIndex(bus);
 
                 fromProcessor.Push(msg);
                 ProcessMidiMsg(msg);

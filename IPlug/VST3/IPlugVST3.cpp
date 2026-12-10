@@ -84,7 +84,7 @@ tresult PLUGIN_API IPlugVST3::initialize(FUnknown* context)
   if (SingleComponentEffect::initialize(context) == kResultOk)
   {
     IPlugVST3ProcessorBase::Initialize(this);
-    IPlugVST3ControllerBase::Initialize(this, IsInstrument(), DoesMIDIIn());
+    IPlugVST3ControllerBase::Initialize(this, IsInstrument(), DoesMIDIIn(), NMidiBuses(ERoute::kInput));
 
 #ifdef OS_LINUX
     EnsureLinuxIdleTimer(context);
@@ -237,9 +237,10 @@ tresult PLUGIN_API IPlugVST3::setComponentState(IBStream* pState)
 
 tresult PLUGIN_API IPlugVST3::getMidiControllerAssignment(int32 busIndex, int16 midiChannel, CtrlNumber midiCCNumber, ParamID& tag)
 {
-  if (busIndex == 0 && midiChannel < VST3_NUM_CC_CHANS)
+  // R2Pins (multi-bus MIDI): each input bus has its own block of CC parameters (bus 0 unchanged)
+  if (busIndex >= 0 && busIndex < NMidiBuses(ERoute::kInput) && midiChannel < VST3_NUM_CC_CHANS)
   {
-    tag = kMIDICCParamStartIdx + (midiChannel * kCountCtrlNumber) + midiCCNumber;
+    tag = kMIDICCParamStartIdx + ((busIndex * VST3_NUM_CC_CHANS + midiChannel) * kCountCtrlNumber) + midiCCNumber;
     return kResultTrue;
   }
 
