@@ -355,10 +355,19 @@ if(NOT TARGET iPlug2::IGraphics::Skia)
   )
 
   if(WIN32)
-    set(SKIA_LIB_PATH ${SKIA_PATH}/out/Release-x64)
+    # R2Pins (MasterK): the prebuilt IPLUG2_DEPS_WIN libs land in Build/win/x64/<Debug|Release>
+    # (download-prebuilt-libs.sh), not in skia/out/Release-x64; same Skia modules as on macOS
+    set(SKIA_LIB_PATH ${DEPS_DIR}/Build/win/x64/$<IF:$<CONFIG:Debug>,Debug,Release>)
     target_link_libraries(iPlug2::IGraphics::Skia INTERFACE
       ${SKIA_LIB_PATH}/skia.lib
       ${SKIA_LIB_PATH}/svg.lib
+      ${SKIA_LIB_PATH}/skshaper.lib
+      ${SKIA_LIB_PATH}/skparagraph.lib
+      ${SKIA_LIB_PATH}/skunicode_core.lib
+      ${SKIA_LIB_PATH}/skunicode_icu.lib
+      ${SKIA_LIB_PATH}/freetype.lib
+      ${SKIA_LIB_PATH}/libpng.lib
+      ${SKIA_LIB_PATH}/zlib.lib
     )
   elseif(APPLE)
     set(SKIA_LIB_PATH ${DEPS_DIR}/Build/mac/lib)
