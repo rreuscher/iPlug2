@@ -842,16 +842,41 @@ void IGraphicsWin::PlatformResize(bool parentHasResized)
   }
 }
 
-// R2Pins (MasterK): while the corner is dragged, paint right after each step. Otherwise the enlarged window stays black
-// until the next display timer tick, and late ticks are skipped
+// R2Pins (MasterK): while the corner is dragged, each step is drawn off-screen before the window changes size, and shown
+// right after it. Otherwise the new edge of the window is seen unpainted (black, white) until the next display timer tick
+bool IGraphicsWin::DrawBeforeResize() const
+{
+#if defined IGRAPHICS_SKIA && defined IGRAPHICS_GL
+  return mPlugWnd && GetResizingInProcess();
+#else
+  return false;
+#endif
+}
+
 void IGraphicsWin::PostResize()
 {
-  if (!WindowIsOpen() || !GetResizingInProcess())
+#if defined IGRAPHICS_SKIA && defined IGRAPHICS_GL
+  if (!DrawBeforeResize())
     return;
 
-  SetAllControlsClean(); // everything is drawn now, not again at the next tick
-  InvalidateRect(mPlugWnd, NULL, FALSE);
-  UpdateWindow(mPlugWnd);
+  ScopedGLContext scopedGLCtx {this};
+
+  // don't wait for the next vertical blank: the window has its new size already
+  typedef BOOL (WINAPI* SwapIntervalProc)(int);
+  typedef int (WINAPI* GetSwapIntervalProc)();
+  static const auto swapInterval = reinterpret_cast<SwapIntervalProc>(wglGetProcAddress("wglSwapIntervalEXT"));
+  static const auto getSwapInterval = reinterpret_cast<GetSwapIntervalProc>(wglGetProcAddress("wglGetSwapIntervalEXT"));
+  const int oldInterval = getSwapInterval ? getSwapInterval() : 1;
+  if (swapInterval) swapInterval(0);
+
+  // only copies the finished off-screen picture to the window
+  BeginFrame();
+  EndFrame();
+  SwapBuffers((HDC) GetPlatformContext());
+  ValidateRect(mPlugWnd, NULL);
+
+  if (swapInterval) swapInterval(oldInterval);
+#endif
 }
 
 void IGraphicsWin::HideMouseCursor(bool hide, bool lock)

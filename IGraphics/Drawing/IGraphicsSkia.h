@@ -61,6 +61,7 @@ public:
   void OnViewInitialized(void* pContext) override;
   void OnViewDestroyed() override;
   void DrawResize() override;
+  void FinishOffscreenDraw() override; // R2Pins (MasterK)
 
   void DrawBitmap(const IBitmap& bitmap, const IRECT& dest, int srcX, int srcY, const IBlend* pBlend) override;
 

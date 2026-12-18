@@ -113,6 +113,18 @@ void IGraphics::Resize(int w, int h, float scale, bool needsPlatformResize)
   int windowWidth = WindowWidth() * GetPlatformWindowScale();
   int windowHeight = WindowHeight() * GetPlatformWindowScale();
 
+  // R2Pins (MasterK): the picture is ready before the window grows, so its new edge is not seen unpainted
+  const bool drawFirst = !mLayoutOnResize && DrawBeforeResize();
+  if (drawFirst)
+  {
+    ForAllControls(&IControl::OnResize);
+    DrawResize();
+    ScopedGLContext scopedGLContext{this};
+    Draw(GetBounds(), GetBackingPixelScale());
+    FinishOffscreenDraw();
+    SetAllControlsClean();
+  }
+
   bool parentResized = false;
 #ifdef OS_LINUX
   if (!WindowIsOpen())
@@ -121,9 +133,12 @@ void IGraphics::Resize(int w, int h, float scale, bool needsPlatformResize)
 #endif
     parentResized = GetDelegate()->EditorResizeFromUI(windowWidth, windowHeight, needsPlatformResize);
   PlatformResize(parentResized);
-  ForAllControls(&IControl::OnResize);
-  SetAllControlsDirty();
-  DrawResize();
+  if (!drawFirst)
+  {
+    ForAllControls(&IControl::OnResize);
+    SetAllControlsDirty();
+    DrawResize();
+  }
   
   if(mLayoutOnResize)
     GetDelegate()->LayoutUI(this);

@@ -1251,6 +1251,13 @@ private:
   /** Called to update the drawing surface after a resize */
   virtual void DrawResize() {}
 
+  /** R2Pins (MasterK): return true to draw the new size off-screen before the window itself is resized, so that the
+   * platform can present the finished picture right after (in PostResize()) */
+  virtual bool DrawBeforeResize() const { return false; }
+
+  /** R2Pins (MasterK): called after the off-screen draw, waits until it is really finished */
+  virtual void FinishOffscreenDraw() {}
+
   /** Called at the very end of Resize() */
   virtual void PostResize() {}
 

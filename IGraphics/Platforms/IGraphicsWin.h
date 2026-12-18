@@ -38,6 +38,7 @@ public:
   float GetPlatformWindowScale() const override { return GetScreenScale(); }
 
   void PlatformResize(bool parentHasResized) override;
+  bool DrawBeforeResize() const override; // R2Pins (MasterK)
   void PostResize() override; // R2Pins (MasterK)
 
   void CheckTabletInput(UINT msg);

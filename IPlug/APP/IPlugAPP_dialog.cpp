@@ -910,6 +910,10 @@ WDL_DLGRET IPlugAPPHost::MainDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPA
 #endif
       }
       return 0;
+#ifdef OS_WIN
+    case WM_CTLCOLORDLG: // R2Pins (MasterK): dark instead of white where the window grows faster than the plug-in's view
+      return (INT_PTR) GetStockObject(DKGRAY_BRUSH);
+#endif
     case WM_GETMINMAXINFO:
     {
       if (!pAppHost)

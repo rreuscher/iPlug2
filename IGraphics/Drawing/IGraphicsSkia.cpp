@@ -502,6 +502,15 @@ void IGraphicsSkia::DrawResize()
   }
 }
 
+// R2Pins (MasterK)
+void IGraphicsSkia::FinishOffscreenDraw()
+{
+#if defined IGRAPHICS_GL || defined IGRAPHICS_METAL
+  if (mGrContext.get())
+    mGrContext->flushAndSubmit(GrSyncCpu::kYes);
+#endif
+}
+
 void IGraphicsSkia::BeginFrame()
 {
 #if defined IGRAPHICS_GL
