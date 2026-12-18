@@ -144,9 +144,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpszCmdPa
       hMutex = CreateMutex(0, 0, BUNDLE_NAME);
     else
     {
-      HWND hWnd = FindWindow(0, BUNDLE_NAME);
-      SetForegroundWindow(hWnd);
-      return 0;
+      // R2Pins (MasterK): the app's own window only (a dialog, not e.g. a folder of that name). It may still be opening.
+      // Without a window the other process hangs (an audio driver, when closing or starting): start anyway
+      HWND hWnd = NULL;
+      for (int i = 0; i < 30 && !hWnd; i++)
+      {
+        hWnd = FindWindowA("#32770", BUNDLE_NAME);
+        if (!hWnd)
+          Sleep(100);
+      }
+      if (hWnd)
+      {
+        if (IsIconic(hWnd))
+          ShowWindow(hWnd, SW_RESTORE);
+        SetForegroundWindow(hWnd);
+        return 0;
+      }
     }
 #endif
     gHINSTANCE = hInstance;

@@ -737,7 +737,9 @@ void IPlugAPPHost::CloseAudio()
     {
       mAudioEnding = true;
     
-      while (!mAudioDone)
+      // R2Pins (MasterK): at most a second. A driver that no longer calls back left the app running without a window,
+      // and then it could not be started again
+      for (int i = 0; i < 100 && !mAudioDone; i++)
         Sleep(10);
       
       mDAC->abortStream();

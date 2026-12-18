@@ -716,6 +716,16 @@ WDL_DLGRET IPlugAPPHost::MainDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPA
 #ifdef OS_LINUX
       sPlugWindowOpen = false;
 #endif
+#ifdef OS_WIN
+      // R2Pins (MasterK): the window is gone and everything is saved. If an audio or MIDI driver hangs while it is closed,
+      // the process must not stay behind
+      if (HANDLE watchdog = CreateThread(NULL, 0, [](LPVOID) -> DWORD {
+            Sleep(5000);
+            TerminateProcess(GetCurrentProcess(), 0);
+            return 0;
+          }, NULL, 0, NULL))
+        CloseHandle(watchdog);
+#endif
       IPlugAPPHost::sInstance = nullptr;
       
       #ifdef OS_WIN
