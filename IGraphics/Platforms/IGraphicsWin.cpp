@@ -842,6 +842,18 @@ void IGraphicsWin::PlatformResize(bool parentHasResized)
   }
 }
 
+// R2Pins (MasterK): while the corner is dragged, paint right after each step. Otherwise the enlarged window stays black
+// until the next display timer tick, and late ticks are skipped
+void IGraphicsWin::PostResize()
+{
+  if (!WindowIsOpen() || !GetResizingInProcess())
+    return;
+
+  SetAllControlsClean(); // everything is drawn now, not again at the next tick
+  InvalidateRect(mPlugWnd, NULL, FALSE);
+  UpdateWindow(mPlugWnd);
+}
+
 void IGraphicsWin::HideMouseCursor(bool hide, bool lock)
 {
   if (mCursorHidden == hide)
