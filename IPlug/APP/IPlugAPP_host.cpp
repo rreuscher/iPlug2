@@ -620,6 +620,13 @@ bool IPlugAPPHost::TryToChangeAudio()
     UpdateINI();
   }
 
+  // R2Pins (MasterK): a computer without an audio input is fine for a plug-in that has none
+  if (!inputID && outputID && GetPlug()->MaxNChannels(ERoute::kInput) < 1)
+  {
+    inputID = 0;
+    failedToFindDevice = false;
+  }
+
   if (failedToFindDevice)
     MessageBox(gHWND, "Please check the audio settings", "Error", MB_OK);
 
@@ -760,6 +767,10 @@ bool IPlugAPPHost::InitAudio(uint32_t inID, uint32_t outID, uint32_t sr, uint32_
 
   oParams.deviceId = outID;
   oParams.nChannels = GetPlug()->MaxNChannels(ERoute::kOutput); // TODO: flexible channel count
+  // R2Pins (MasterK): a MIDI-only plug-in (0-0) needs a stream too: the audio callback handles its MIDI. RtAudio refuses
+  // 0 channels, so it gets a silent stereo output
+  if (oParams.nChannels < 1)
+    oParams.nChannels = 2;
   oParams.firstChannel = 0; // TODO: flexible channel count
 
   mBufferSize = iovs; // mBufferSize may get changed by stream
@@ -795,7 +806,7 @@ bool IPlugAPPHost::InitAudio(uint32_t inID, uint32_t outID, uint32_t sr, uint32_
     mInputBufPtrs.Add(nullptr); //will be set in callback
   }
     
-  for (int i = 0; i < oParams.nChannels; i++)
+  for (int i = 0; i < GetPlug()->MaxNChannels(ERoute::kOutput); i++)
   {
     mOutputBufPtrs.Add(nullptr); //will be set in callback
   }
@@ -874,6 +885,9 @@ int IPlugAPPHost::AudioCallback(void* pOutputBuffer, void* pInputBuffer, uint32_
   
   double* pInputBufferD = static_cast<double*>(pInputBuffer);
   double* pOutputBufferD = static_cast<double*>(pOutputBuffer);
+
+  if (nouts < 1) // R2Pins (MasterK): the silent stereo output of a MIDI-only plug-in
+    memset(pOutputBufferD, 0, nFrames * 2 * sizeof(double));
 
   bool startWait = _this->mVecWait >= APP_N_VECTOR_WAIT; // wait APP_N_VECTOR_WAIT * iovs before processing audio, to avoid clicks
   bool doFade = _this->mVecWait == APP_N_VECTOR_WAIT || _this->mAudioEnding;
