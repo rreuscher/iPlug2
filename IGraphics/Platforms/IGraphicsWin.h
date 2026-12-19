@@ -20,6 +20,10 @@
 BEGIN_IPLUG_NAMESPACE
 BEGIN_IGRAPHICS_NAMESPACE
 
+/** R2Pins (MasterK): the height a window can use on its screen (without menu bar, dock or task bar), in the units of an
+ * editor at draw scale 1. pWindow: what GetWindow() returns; nullptr: the main screen. 0: unknown */
+extern float GetAvailableScreenHeight(void* pWindow);
+
 /** IGraphics platform class for Windows
 * @ingroup PlatformClasses */
 class IGraphicsWin final : public IGRAPHICS_DRAW_CLASS

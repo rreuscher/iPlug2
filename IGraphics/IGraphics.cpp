@@ -886,13 +886,23 @@ bool IGraphics::IsDirty(IRECTList& rects)
       // N.B padding outlines for single line outlines
       auto rectToAdd = pControl->GetRECT().GetPadded(0.75);
       
-      if (pControl->GetParent())
+      // R2Pins (MasterK): only the part inside all its parents (was Clank, the nearest parent): nothing to draw for a
+      // control scrolled out of its parent
+      bool visible = true;
+      for (IControl* pParent = pControl->GetParent(); pParent && visible; pParent = pParent->GetParent())
       {
-        rectToAdd.Clank(pControl->GetParent()->GetRECT().GetPadded(0.75));
+        const IRECT parentBounds = pParent->GetRECT().GetPadded(0.75);
+        visible = rectToAdd.Intersects(parentBounds);
+        rectToAdd = rectToAdd.Intersect(parentBounds);
       }
       
-      rects.Add(rectToAdd);
-      dirty = true;
+      if (visible)
+      {
+        rects.Add(rectToAdd);
+        dirty = true;
+      }
+      else
+        pControl->SetClean();
     }
   };
     
@@ -945,7 +955,8 @@ void IGraphics::DrawControl(IControl* pControl, const IRECT& bounds, float scale
       if(!clipBounds.Intersects(parentBounds))
         return;
 
-      clipBounds.Clank(parentBounds);
+      // R2Pins (MasterK): was Clank, which moves a part cut off at the top or left to the other side
+      clipBounds = clipBounds.Intersect(parentBounds);
       
       pParent = pParent->GetParent();
     }
@@ -1273,6 +1284,10 @@ bool IGraphics::OnMouseWheel(float x, float y, const IMouseMod& mod, float d)
 {
   IControl* pControl = GetMouseControl(x, y, false);
   
+  // R2Pins (MasterK): the plug-in can take the wheel, to scroll a part of its editor
+  if (mMouseWheelFunc && mMouseWheelFunc(pControl, x, y, mod, d))
+    return true;
+  
   if (pControl)
     pControl->OnMouseWheel(x, y, mod, d);
   
@@ -1351,7 +1366,12 @@ int IGraphics::GetMouseControlIdx(float x, float y, bool mouseOver)
         {
           if ((!pControl->IsDisabled() || (mouseOver ? pControl->GetMouseOverWhenDisabled() : pControl->GetMouseEventsWhenDisabled())))
           {
-            if (pControl->IsHit(x, y))
+            // R2Pins (MasterK): a control is hit only where it is drawn, inside its parents
+            bool inParents = true;
+            for (IControl* pParent = pControl->GetParent(); pParent && inParents; pParent = pParent->GetParent())
+              inParents = pParent->GetRECT().Contains(x, y);
+
+            if (inParents && pControl->IsHit(x, y))
             {
               return c;
             }

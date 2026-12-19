@@ -750,3 +750,11 @@ void IGraphicsMac::DeactivateGLContext()
 #else
   #error Either NO_IGRAPHICS or one and only one choice of graphics library must be defined!
 #endif
+
+// R2Pins (MasterK)
+float iplug::igraphics::GetAvailableScreenHeight(void* pWindow)
+{
+  NSScreen* pScreen = pWindow ? [[(NSView*) pWindow window] screen] : nil;
+  if (!pScreen) pScreen = [NSScreen mainScreen];
+  return pScreen ? static_cast<float>([pScreen visibleFrame].size.height) : 0.f;
+}

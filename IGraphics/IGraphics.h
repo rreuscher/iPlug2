@@ -1217,6 +1217,11 @@ public:
  * @param func The function to call */
   void SetDisplayTickFunc(IDisplayTickFunc func) { mDisplayTickFunc = func; }
 
+  /** R2Pins (MasterK): called for every mouse wheel event before the control under the mouse (nullptr: none) gets it.
+   * Return true when it is handled; the control then does not get it */
+  using IMouseWheelFunc = std::function<bool(IControl* pControl, float x, float y, const IMouseMod& mod, float d)>;
+  void SetMouseWheelFunc(IMouseWheelFunc func) { mMouseWheelFunc = func; }
+
   /** Sets a function that is called when the OS appearance (light/dark mode) is changed
  * @param func The function to call */
   void SetUIAppearanceChangedFunc(IUIAppearanceChangedFunc func) { mAppearanceChangedFunc = func; }
@@ -1894,6 +1899,7 @@ private:
   double mPrevTimestamp = 0.;
   IKeyHandlerFunc mKeyHandlerFunc = nullptr;
   IDisplayTickFunc mDisplayTickFunc = nullptr;
+  IMouseWheelFunc mMouseWheelFunc = nullptr; // R2Pins (MasterK)
   IUIAppearanceChangedFunc mAppearanceChangedFunc = nullptr;
   ILiveEditEventFunc mLiveEditEventFunc = nullptr;
   

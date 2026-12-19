@@ -802,6 +802,19 @@ void IGraphicsWin::ForceEndUserEdit()
   mParamEditMsg = kCancel;
 }
 
+// R2Pins (MasterK)
+float iplug::igraphics::GetAvailableScreenHeight(void* pWindow)
+{
+  HWND hWnd = static_cast<HWND>(pWindow);
+  const POINT origin = {0, 0};
+  HMONITOR hMonitor = hWnd ? MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST) : MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
+  MONITORINFO info = {};
+  info.cbSize = sizeof(info);
+  if (!hMonitor || !GetMonitorInfo(hMonitor, &info)) return 0.f;
+  const float scale = GetScaleForHWND(hWnd ? hWnd : GetDesktopWindow());
+  return static_cast<float>(info.rcWork.bottom - info.rcWork.top) / (scale > 0.f ? scale : 1.f);
+}
+
 static UINT SETPOS_FLAGS = SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE;
 
 void IGraphicsWin::PlatformResize(bool parentHasResized)
