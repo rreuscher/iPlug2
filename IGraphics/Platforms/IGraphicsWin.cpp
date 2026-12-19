@@ -1042,6 +1042,10 @@ void IGraphicsWin::DestroyGLContext()
 void IGraphicsWin::ActivateGLContext()
 {
 #ifdef IGRAPHICS_GL
+  // R2Pins (MasterK): nested calls (a resize that draws) keep the context that was current before the first one
+  if (mGLContextDepth++ > 0)
+    return;
+
   mStartHDC = wglGetCurrentDC();
   mStartHGLRC = wglGetCurrentContext();
   HDC dc = GetDC(mPlugWnd);
@@ -1052,6 +1056,9 @@ void IGraphicsWin::ActivateGLContext()
 void IGraphicsWin::DeactivateGLContext()
 {
 #ifdef IGRAPHICS_GL
+  if (--mGLContextDepth > 0)
+    return;
+
   ReleaseDC(mPlugWnd, (HDC) GetPlatformContext());
   wglMakeCurrent(mStartHDC, mStartHGLRC); // return current ctxt to start
 #endif

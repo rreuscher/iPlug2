@@ -519,6 +519,13 @@ void IGraphicsSkia::BeginFrame()
     int width = WindowWidth() * GetScreenScale();
     int height = WindowHeight() * GetScreenScale();
     
+#if defined OS_WIN && defined IGRAPHICS_GL3
+    // R2Pins (MasterK): the window itself. After an off-screen draw (a corner-drag step) Skia's own framebuffer is still
+    // bound: taken for the window, every later frame went there and the window stood still
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    mGrContext->resetContext(kRenderTarget_GrGLBackendState);
+#endif
+
     // Bind to the current main framebuffer
     int fbo = 0, samples = 0, stencilBits = 0;
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);

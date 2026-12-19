@@ -129,6 +129,7 @@ private:
   HGLRC mHGLRC = nullptr;
   HGLRC mStartHGLRC = nullptr;
   HDC mStartHDC = nullptr;
+  int mGLContextDepth = 0; // R2Pins (MasterK)
 #endif
 
   HINSTANCE mHInstance = nullptr;
