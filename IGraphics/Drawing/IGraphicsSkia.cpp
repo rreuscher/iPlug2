@@ -446,6 +446,13 @@ void IGraphicsSkia::OnViewInitialized(void* pContext)
 
 void IGraphicsSkia::OnViewDestroyed()
 {
+#if defined IGRAPHICS_GL && defined OS_WIN
+  // R2Pins (MasterK): without a current GL context Skia asks glGetError for ever while it cleans up, and the app never
+  // ends. Then it must not call GL at all: the context's objects go with the context
+  if (mGrContext.get() && !wglGetCurrentContext())
+    mGrContext->abandonContext();
+#endif
+
   RemoveAllControls();
 
 #if defined IGRAPHICS_GL

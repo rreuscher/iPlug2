@@ -1049,7 +1049,12 @@ void IGraphicsWin::ActivateGLContext()
   mStartHDC = wglGetCurrentDC();
   mStartHGLRC = wglGetCurrentContext();
   HDC dc = GetDC(mPlugWnd);
-  wglMakeCurrent(dc, mHGLRC);
+  // R2Pins (MasterK): a driver can refuse it ("invalid handle", Intel); from no context at all it gets a second try
+  if (!wglMakeCurrent(dc, mHGLRC))
+  {
+    wglMakeCurrent(NULL, NULL);
+    wglMakeCurrent(dc, mHGLRC);
+  }
 #endif
 }
 
@@ -2206,7 +2211,7 @@ DWORD IGraphicsWin::OnVBlankRun()
             // failed
             adapterLastFailTime = ::GetTickCount();
           }
-          DeleteDC(hDC);
+          ReleaseDC(mVBlankWindow, hDC); // R2Pins (MasterK): was DeleteDC, not allowed for a DC from GetDC
         }
       }
 
