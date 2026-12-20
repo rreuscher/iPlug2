@@ -17,7 +17,9 @@
 #include <ctime>
 
 #ifdef OS_WIN
+#ifdef __WINDOWS_ASIO__ // R2Pins: the ASIO SDK is optional (IPLUG_ASIO_DIR)
 #include "asio.h"
+#endif
 #include "win32_utf8.h"
 extern float GetScaleForHWND(HWND hWnd);
 #define GET_MENU() GetMenu(gHWND)
@@ -314,7 +316,9 @@ bool IPlugAPPHost::PopulateMidiDialogs(HWND hwndDlg)
 void IPlugAPPHost::PopulatePreferencesDialog(HWND hwndDlg)
 {
   SendDlgItemMessage(hwndDlg,IDC_COMBO_AUDIO_DRIVER,CB_ADDSTRING,0,(LPARAM)"DirectSound");
+#ifdef __WINDOWS_ASIO__
   SendDlgItemMessage(hwndDlg,IDC_COMBO_AUDIO_DRIVER,CB_ADDSTRING,0,(LPARAM)"ASIO");
+#endif
   SendDlgItemMessage(hwndDlg,IDC_COMBO_AUDIO_DRIVER,CB_SETCURSEL, mState.mAudioDriverType, 0);
 
   PopulateAudioDialogs(hwndDlg);
@@ -518,8 +522,10 @@ WDL_DLGRET IPlugAPPHost::PreferencesDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wPar
           if (HIWORD(wParam) == BN_CLICKED)
           {
             #ifdef OS_WIN
+            #ifdef __WINDOWS_ASIO__
             if ( (_this->mState.mAudioDriverType == kDeviceASIO) && (_this->mDAC->isStreamRunning() == true)) // TODO: still not right
               ASIOControlPanel();
+            #endif
             #elif defined OS_MAC
             if (SWELL_GetOSXVersion() >= 0x1200)
             {

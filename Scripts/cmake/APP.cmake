@@ -45,17 +45,26 @@ if(NOT TARGET iPlug2::APP)
   )
   
   if(WIN32)
-    target_sources(iPlug2::APP INTERFACE
-      ${RTAUDIO_DIR}/include/asio.cpp
-      ${RTAUDIO_DIR}/include/asiodrivers.cpp
-      ${RTAUDIO_DIR}/include/asiolist.cpp
-      ${RTAUDIO_DIR}/include/iasiothiscallresolver.cpp
-    )
     target_compile_definitions(iPlug2::APP INTERFACE 
       __WINDOWS_DS__ 
       __WINDOWS_MM__ 
-      __WINDOWS_ASIO__
     )
+    # R2Pins: the Steinberg ASIO SDK files are licensed separately and not in this repository. Set IPLUG_ASIO_DIR to
+    # the folder with them (asio.cpp, asio.h, asiodrivers.*, asiolist.*, asiodrvr.h, asiosys.h, ginclude.h, iasiodrv.h)
+    # for ASIO in the app; without it the app has DirectSound only.
+    if(IPLUG_ASIO_DIR)
+      if(NOT EXISTS "${IPLUG_ASIO_DIR}/asio.h")
+        message(FATAL_ERROR "IPLUG_ASIO_DIR: no asio.h in ${IPLUG_ASIO_DIR}")
+      endif()
+      target_sources(iPlug2::APP INTERFACE
+        ${IPLUG_ASIO_DIR}/asio.cpp
+        ${IPLUG_ASIO_DIR}/asiodrivers.cpp
+        ${IPLUG_ASIO_DIR}/asiolist.cpp
+        ${RTAUDIO_DIR}/include/iasiothiscallresolver.cpp
+      )
+      target_include_directories(iPlug2::APP INTERFACE ${IPLUG_ASIO_DIR})
+      target_compile_definitions(iPlug2::APP INTERFACE __WINDOWS_ASIO__)
+    endif()
     target_link_libraries(iPlug2::APP INTERFACE 
       dsound.lib 
       winmm.lib
