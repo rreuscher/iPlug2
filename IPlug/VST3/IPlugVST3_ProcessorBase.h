@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <atomic>
 #include "public.sdk/source/vst/vstbus.h"
 #include "pluginterfaces/base/ustring.h"
 #include "pluginterfaces/vst/ivstevents.h"
@@ -217,7 +218,11 @@ public:
   // IPlugProcessor overrides
   bool SendMidiMsg(const IMidiMsg& msg) override;
 
+  /** R2Pins: number of MIDI output events the host refused (IEventList::addEvent failed), since the start */
+  int MidiOutRefused() const { return mMidiOutRefused.load(std::memory_order_relaxed); }
+
 private:
+  std::atomic<int> mMidiOutRefused {0};
   int mMaxNChansForMainInputBus = 0;
   IPlugAPIBase& mPlug;
   Steinberg::Vst::ProcessContext mProcessContext;

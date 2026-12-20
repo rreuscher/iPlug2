@@ -141,6 +141,8 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
   {
     Event toAdd = {0};
     IMidiMsg msg;
+    // R2Pins: count what the host refuses (a full event list), so a lost note off can be seen
+    auto AddOut = [&](Event& e) { if (pOutputEvents->addEvent(e) != kResultOk) mMidiOutRefused.fetch_add(1, std::memory_order_relaxed); };
     
     while (!mMidiOutputQueue.Empty())
     {
@@ -154,7 +156,7 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
         toAdd.noteOn.pitch = msg.NoteNumber();
         toAdd.noteOn.tuning = 0.;
         toAdd.noteOn.velocity = (float) msg.Velocity() * (1.f / 127.f);
-        pOutputEvents->addEvent(toAdd);
+        AddOut(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kNoteOff)
       {
@@ -163,35 +165,35 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
         toAdd.noteOff.channel = msg.Channel();
         toAdd.noteOff.pitch = msg.NoteNumber();
         toAdd.noteOff.velocity = (float) msg.Velocity() * (1.f / 127.f);
-        pOutputEvents->addEvent(toAdd);
+        AddOut(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kPolyAftertouch)
       { 
         Helpers::initLegacyMIDICCOutEvent(toAdd, ControllerNumbers::kCtrlPolyPressure, msg.Channel(), msg.mData1, msg.mData2);
         toAdd.sampleOffset = msg.mOffset;
         toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
-        pOutputEvents->addEvent(toAdd);
+        AddOut(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kChannelAftertouch)
       {
         Helpers::initLegacyMIDICCOutEvent(toAdd, ControllerNumbers::kAfterTouch, msg.Channel(), msg.mData1, msg.mData2);
         toAdd.sampleOffset = msg.mOffset;
         toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
-        pOutputEvents->addEvent(toAdd);
+        AddOut(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kProgramChange)
       {
         Helpers::initLegacyMIDICCOutEvent(toAdd, ControllerNumbers::kCtrlProgramChange, msg.Channel(), msg.Program(), 0);
         toAdd.sampleOffset = msg.mOffset;
         toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
-        pOutputEvents->addEvent(toAdd);
+        AddOut(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kControlChange)
       {
         Helpers::initLegacyMIDICCOutEvent(toAdd, msg.mData1, msg.Channel(), msg.mData2, 0 /* value2?*/);
         toAdd.sampleOffset = msg.mOffset;
         toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
-        pOutputEvents->addEvent(toAdd);
+        AddOut(toAdd);
       }
       else if (msg.StatusMsg() == IMidiMsg::kPitchWheel)
       {
@@ -203,7 +205,7 @@ void IPlugVST3ProcessorBase::ProcessMidiOut(IPlugQueue<SysExData>& sysExQueue, S
         toAdd.midiCCOut.value = (tmp & 0x7F);
         toAdd.midiCCOut.value2 = ((tmp >> 7) & 0x7F);
         toAdd.busIndex = MidiOutBusIndex(msg.mBus); // R2Pins (multi-bus MIDI)
-        pOutputEvents->addEvent(toAdd);
+        AddOut(toAdd);
       }
 
       mMidiOutputQueue.Remove();
