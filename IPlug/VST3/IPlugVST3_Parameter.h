@@ -38,6 +38,7 @@ public:
     Steinberg::int32 flags = 0;
 
     if (pParam->GetCanAutomate()) flags |= Steinberg::Vst::ParameterInfo::kCanAutomate;
+    if (pParam->GetHidden()) flags |= Steinberg::Vst::ParameterInfo::kIsHidden; // R2Pins
     if (pParam->Type() == IParam::kTypeEnum) flags |= Steinberg::Vst::ParameterInfo::kIsList;
 
     info.defaultNormalizedValue = valueNormalized = pParam->ToNormalized(pParam->GetDefault());

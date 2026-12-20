@@ -55,6 +55,8 @@ public:
     kFlagSignDisplay      = 0x8,
     /** Indicates that the parameter may influence the state of other parameters */
     kFlagMeta             = 0x10,
+    /** R2Pins: hosts are told not to show the parameter (VST3: kIsHidden, not automatable; AUv2: non real time, expert mode) */
+    kFlagHidden           = 0x20,
   };
   
   /** IDs for the shapes */
@@ -476,7 +478,10 @@ public:
   int GetFlags() const { return mFlags; }
 
   /** @return \c true If the parameter should be automateable  */
-  bool GetCanAutomate() const { return !(mFlags & kFlagCannotAutomate); }
+  bool GetCanAutomate() const { return !(mFlags & (kFlagCannotAutomate | kFlagHidden)); }
+
+  /** R2Pins: @return \c true if hosts should not show the parameter */
+  bool GetHidden() const { return mFlags & kFlagHidden; }
 
   /** @return \c true If the parameter should be discrete (stepped)  */
   bool GetStepped() const { return mFlags & kFlagStepped; }

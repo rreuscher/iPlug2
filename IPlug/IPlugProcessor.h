@@ -123,6 +123,10 @@ public:
   /** @return \c true if the plugin is currently bypassed */
   bool GetBypassed() const { return mBypassed; }
 
+  /** R2Pins: override to return \c true if ProcessBlock() handles the bypass itself (see GetBypassed()). By default ProcessBlock() is not
+   * called while bypassed, and a MIDI plug-in can then not send what it queues for it */
+  virtual bool ProcessesWhenBypassed() const { return false; }
+
   /** @return \c true if the plugin is currently rendering off-line */
   bool GetRenderingOffline() const { return mRenderingOffline; };
 

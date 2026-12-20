@@ -538,6 +538,7 @@ OSStatus IPlugAU::GetProperty(AudioUnitPropertyID propID, AudioUnitScope scope, 
         IParam* pParam = GetParam(element);
         
         if (!pParam->GetCanAutomate())  pInfo->flags |= kAudioUnitParameterFlag_NonRealTime;
+        if (pParam->GetHidden()) pInfo->flags |= kAudioUnitParameterFlag_ExpertMode; // R2Pins: AUv2 has no hidden flag
         if (pParam->GetMeta()) pInfo->flags |= kAudioUnitParameterFlag_IsElementMeta;
         if (pParam->NDisplayTexts()) pInfo->flags |= kAudioUnitParameterFlag_ValuesHaveStrings;
 
@@ -1791,7 +1792,7 @@ OSStatus IPlugAU::RenderProc(void* pPlug, AudioUnitRenderActionFlags* pFlags, co
       _this->SetChannelConnections(ERoute::kOutput, nConnected, totalNumChans - nConnected, false); // this will disconnect the channels that are on the unconnected buses
     }
 
-    if (_this->GetBypassed())
+    if (_this->GetBypassed() && !_this->ProcessesWhenBypassed()) // R2Pins
     {
       _this->PassThroughBuffers((AudioSampleType) 0, nFrames);
     }
