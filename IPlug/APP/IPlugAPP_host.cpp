@@ -461,6 +461,10 @@ void IPlugAPPHost::ProbeMidiIO()
     return;
   else
   {
+    // R2Pins (MasterK): called again when the preferences open, for what was switched on after the app started
+    mMidiInputDevNames.clear();
+    mMidiOutputDevNames.clear();
+
     int nInputPorts = mMidiIn->getPortCount();
 
     mMidiInputDevNames.push_back(OFF_TEXT);

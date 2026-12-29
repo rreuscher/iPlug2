@@ -257,6 +257,8 @@ bool IPlugAPPHost::PopulateMidiDialogs(HWND hwndDlg)
     return false;
   else
   {
+    ProbeMidiIO(); // R2Pins (MasterK): the devices that are there now, not those from when the app started
+
     for (int i=0; i<mMidiInputDevNames.size(); i++)
     {
       SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_IN_DEV,CB_ADDSTRING,0,(LPARAM)mMidiInputDevNames[i].c_str());
