@@ -63,7 +63,12 @@
   #define DEFAULT_OUTPUT_DEV "default"
 #endif
 
-#include "RtAudio.h"
+#ifdef APP_MIDI_ONLY // R2Pins (MasterK): an app without audio, see IPlugAPP_clock.h
+  #include <mutex>
+  #include "IPlugAPP_clock.h"
+#else
+  #include "RtAudio.h"
+#endif
 #include "RtMidi.h"
 
 #define OFF_TEXT "off"
@@ -188,11 +193,13 @@ public:
    * @return true if audio and MIDI I/O is disabled */
   bool IsNoIO() const { return mNoIO; }
 
+#ifndef APP_MIDI_ONLY
   void PopulateSampleRateList(HWND hwndDlg, RtAudio::DeviceInfo* pInputDevInfo, RtAudio::DeviceInfo* pOutputDevInfo);
   void PopulateAudioInputList(HWND hwndDlg, RtAudio::DeviceInfo* pInfo);
   void PopulateAudioOutputList(HWND hwndDlg, RtAudio::DeviceInfo* pInfo);
   void PopulateDriverSpecificControls(HWND hwndDlg);
   void PopulateAudioDialogs(HWND hwndDlg);
+#endif
   bool PopulateMidiDialogs(HWND hwndDlg);
   void PopulatePreferencesDialog(HWND hwndDlg);
   
@@ -216,6 +223,7 @@ public:
   bool InitState();
   void UpdateINI();
   
+#ifndef APP_MIDI_ONLY
   /** Returns the name of the audio device with a given RTAudio device ID
    * @param deviceID The ID RTAudio has given the audio device
    * @return The device name. Core Audio device names are truncated. */
@@ -225,27 +233,38 @@ public:
   * @param name The name of the audio device to test
   * @return The ID RTAudio has given the audio device if found */
   std::optional<uint32_t> GetAudioDeviceID(const char* name) const;
+#endif
   
   /** @param direction Either kInput or kOutput
    * @param name The name of the midi device
    * @return An integer specifying the output port number, where 0 means any */
   int GetMIDIPortNumber(ERoute direction, const char* name) const;
   
+#ifndef APP_MIDI_ONLY
   void ProbeAudioIO();
+#endif
   void ProbeMidiIO();
   bool InitMidi();
   void CloseAudio();
+#ifndef APP_MIDI_ONLY
   bool InitAudio(uint32_t inId, uint32_t outId, uint32_t sr, uint32_t iovs);
+#endif
   bool AudioSettingsInStateAreEqual(AppState& os, AppState& ns);
   bool MIDISettingsInStateAreEqual(AppState& os, AppState& ns);
 
+#ifndef APP_MIDI_ONLY
   bool TryToChangeAudioDriverType();
+#endif
   bool TryToChangeAudio();
   bool SelectMIDIDevice(ERoute direction, const char* portName);
   
+#ifndef APP_MIDI_ONLY
   static int AudioCallback(void* pOutputBuffer, void* pInputBuffer, uint32_t nFrames, double streamTime, RtAudioStreamStatus status, void* pUserData);
+#endif
   static void MIDICallback(double deltatime, std::vector<uint8_t>* pMsg, void* pUserData);
+#ifndef APP_MIDI_ONLY
   static void ErrorCallback(RtAudioErrorType type, const std::string& errorText);
+#endif
 
   static WDL_DLGRET PreferencesDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
   static WDL_DLGRET MainDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -253,7 +272,9 @@ public:
   IPlugAPP* GetPlug() { return mIPlug.get(); }
 private:
   std::unique_ptr<IPlugAPP> mIPlug = nullptr;
+#ifndef APP_MIDI_ONLY
   std::unique_ptr<RtAudio> mDAC = nullptr;
+#endif
   std::unique_ptr<RtMidiIn> mMidiIn = nullptr;
   std::unique_ptr<RtMidiOut> mMidiOut = nullptr;
   int mMidiOutChannel = -1;
@@ -291,6 +312,11 @@ private:
   WDL_PtrList<double> mInputBufPtrs;
   WDL_PtrList<double> mOutputBufPtrs;
   
+#ifdef APP_MIDI_ONLY
+  std::mutex mMidiDeviceMutex; // the plug-in sends, or a MIDI device is changed
+  IPlugAPPClock mClock;        // last member: stops first
+#endif
+
   friend class IPlugAPP;
 };
 

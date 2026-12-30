@@ -80,6 +80,7 @@ static void CentreNextOwnedDialog(HWND) {}
 
 
 // check the input and output devices, find matching srs
+#ifndef APP_MIDI_ONLY
 void IPlugAPPHost::PopulateSampleRateList(HWND hwndDlg, RtAudio::DeviceInfo* inputDevInfo, RtAudio::DeviceInfo* outputDevInfo)
 {
   WDL_String buf;
@@ -250,6 +251,7 @@ void IPlugAPPHost::PopulateAudioDialogs(HWND hwndDlg)
   LRESULT iovsidx = SendDlgItemMessage(hwndDlg, IDC_COMBO_AUDIO_BUF_SIZE, CB_FINDSTRINGEXACT, -1, (LPARAM) str.Get());
   SendDlgItemMessage(hwndDlg, IDC_COMBO_AUDIO_BUF_SIZE, CB_SETCURSEL, iovsidx, 0);
 }
+#endif // APP_MIDI_ONLY
 
 bool IPlugAPPHost::PopulateMidiDialogs(HWND hwndDlg)
 {
@@ -293,6 +295,7 @@ bool IPlugAPPHost::PopulateMidiDialogs(HWND hwndDlg)
 
     SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_OUT_DEV,CB_SETCURSEL, outdevidx, 0);
 
+#ifndef APP_MIDI_ONLY // the channels are not used by the app
     // Populate MIDI channel dialogs
 
     SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_IN_CHAN,CB_ADDSTRING,0,(LPARAM)"all");
@@ -309,10 +312,78 @@ bool IPlugAPPHost::PopulateMidiDialogs(HWND hwndDlg)
 
     SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_IN_CHAN,CB_SETCURSEL, (LPARAM)mState.mMidiInChan, 0);
     SendDlgItemMessage(hwndDlg,IDC_COMBO_MIDI_OUT_CHAN,CB_SETCURSEL, (LPARAM)mState.mMidiOutChan, 0);
+#endif
 
     return true;
   }
 }
+
+#ifdef APP_MIDI_ONLY
+void IPlugAPPHost::PopulatePreferencesDialog(HWND hwndDlg)
+{
+  PopulateMidiDialogs(hwndDlg);
+}
+
+// R2Pins (MasterK): only the MIDI devices. A choice works at once, Cancel goes back to the devices from before
+WDL_DLGRET IPlugAPPHost::PreferencesDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+  IPlugAPPHost* _this = sInstance.get();
+  AppState& mState = _this->mState;
+  AppState& mTempState = _this->mTempState;
+
+  auto choose = [&](int item, ERoute direction, WDL_String& name, const std::vector<std::string>& names) {
+    const LRESULT idx = SendDlgItemMessage(hwndDlg, item, CB_GETCURSEL, 0, 0);
+    if (idx < 0 || idx >= static_cast<LRESULT>(names.size()) || names[static_cast<size_t>(idx)] == name.Get())
+      return;
+    name.Set(names[static_cast<size_t>(idx)].c_str());
+    _this->SelectMIDIDevice(direction, name.Get());
+  };
+
+  switch (uMsg)
+  {
+    case WM_INITDIALOG:
+#ifdef OS_WIN
+      WDL_UTF8_HookComboBox(GetDlgItem(hwndDlg, IDC_COMBO_MIDI_IN_DEV));
+      WDL_UTF8_HookComboBox(GetDlgItem(hwndDlg, IDC_COMBO_MIDI_OUT_DEV));
+#endif
+      _this->PopulatePreferencesDialog(hwndDlg);
+      mTempState = mState;
+      return TRUE;
+
+    case WM_COMMAND:
+      switch (LOWORD(wParam))
+      {
+        case IDOK:
+          EndDialog(hwndDlg, IDOK); // MainDlgProc saves the settings
+          break;
+        case IDCANCEL:
+        {
+          const bool in = strcmp(mState.mMidiInDev.Get(), mTempState.mMidiInDev.Get()) != 0;
+          const bool out = strcmp(mState.mMidiOutDev.Get(), mTempState.mMidiOutDev.Get()) != 0;
+          mState = mTempState;
+          if (in) _this->SelectMIDIDevice(ERoute::kInput, mState.mMidiInDev.Get());
+          if (out) _this->SelectMIDIDevice(ERoute::kOutput, mState.mMidiOutDev.Get());
+          EndDialog(hwndDlg, IDCANCEL);
+          break;
+        }
+        case IDC_COMBO_MIDI_IN_DEV:
+          if (HIWORD(wParam) == CBN_SELCHANGE)
+            choose(IDC_COMBO_MIDI_IN_DEV, ERoute::kInput, mState.mMidiInDev, _this->mMidiInputDevNames);
+          break;
+        case IDC_COMBO_MIDI_OUT_DEV:
+          if (HIWORD(wParam) == CBN_SELCHANGE)
+            choose(IDC_COMBO_MIDI_OUT_DEV, ERoute::kOutput, mState.mMidiOutDev, _this->mMidiOutputDevNames);
+          break;
+        default:
+          break;
+      }
+      break;
+    default:
+      return FALSE;
+  }
+  return TRUE;
+}
+#else
 
 #ifdef OS_WIN
 void IPlugAPPHost::PopulatePreferencesDialog(HWND hwndDlg)
@@ -599,6 +670,7 @@ WDL_DLGRET IPlugAPPHost::PreferencesDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wPar
   }
   return TRUE;
 }
+#endif // APP_MIDI_ONLY
 
 static void ClientResize(HWND hWnd, int width, int height)
 {

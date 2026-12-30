@@ -24,19 +24,31 @@ if(NOT TARGET iPlug2::APP)
     ${IPLUG2_DIR}/IPlug/APP/IPlugAPP_dialog.cpp
     ${IPLUG2_DIR}/IPlug/APP/IPlugAPP_host.cpp
     ${IPLUG2_DIR}/IPlug/APP/IPlugAPP_main.cpp
-    ${RTAUDIO_DIR}/RtAudio.cpp
     ${RTMIDI_DIR}/RtMidi.cpp
-    CACHE INTERNAL "APP source files"
   )
+  # R2Pins (MasterK): IPLUG_APP_MIDI_ONLY for an app without audio. The plug-in is called by a clock of the app itself: no audio
+  # device, no RtAudio, no ASIO, and only the MIDI devices in the preferences
+  if(IPLUG_APP_MIDI_ONLY)
+    list(APPEND IPLUG2_APP_SRC ${IPLUG2_DIR}/IPlug/APP/IPlugAPP_clock.cpp)
+    if(APPLE)
+      list(APPEND IPLUG2_APP_SRC ${IPLUG2_DIR}/IPlug/APP/IPlugAPP_clock_mac.mm)
+    endif()
+  else()
+    list(APPEND IPLUG2_APP_SRC ${RTAUDIO_DIR}/RtAudio.cpp)
+  endif()
+  set(IPLUG2_APP_SRC ${IPLUG2_APP_SRC} CACHE INTERNAL "APP source files")
 
   target_sources(iPlug2::APP INTERFACE ${IPLUG2_APP_SRC})
   
   target_include_directories(iPlug2::APP INTERFACE 
     ${IPLUG2_DIR}/IPlug/APP
-    ${RTAUDIO_DIR}
-    ${RTAUDIO_DIR}/include
     ${RTMIDI_DIR}
   )
+  if(IPLUG_APP_MIDI_ONLY)
+    target_compile_definitions(iPlug2::APP INTERFACE APP_MIDI_ONLY)
+  else()
+    target_include_directories(iPlug2::APP INTERFACE ${RTAUDIO_DIR} ${RTAUDIO_DIR}/include)
+  endif()
   
   target_compile_definitions(iPlug2::APP INTERFACE 
     APP_API 
@@ -45,14 +57,15 @@ if(NOT TARGET iPlug2::APP)
   )
   
   if(WIN32)
-    target_compile_definitions(iPlug2::APP INTERFACE 
-      __WINDOWS_DS__ 
-      __WINDOWS_MM__ 
-    )
+    target_compile_definitions(iPlug2::APP INTERFACE __WINDOWS_MM__)
+    if(NOT IPLUG_APP_MIDI_ONLY)
+      target_compile_definitions(iPlug2::APP INTERFACE __WINDOWS_DS__)
+      target_link_libraries(iPlug2::APP INTERFACE dsound.lib)
+    endif()
     # R2Pins: the Steinberg ASIO SDK files are licensed separately and not in this repository. Set IPLUG_ASIO_DIR to
     # the folder with them (asio.cpp, asio.h, asiodrivers.*, asiolist.*, asiodrvr.h, asiosys.h, ginclude.h, iasiodrv.h)
     # for ASIO in the app; without it the app has DirectSound only.
-    if(IPLUG_ASIO_DIR)
+    if(IPLUG_ASIO_DIR AND NOT IPLUG_APP_MIDI_ONLY)
       if(NOT EXISTS "${IPLUG_ASIO_DIR}/asio.h")
         message(FATAL_ERROR "IPLUG_ASIO_DIR: no asio.h in ${IPLUG_ASIO_DIR}")
       endif()
@@ -66,7 +79,6 @@ if(NOT TARGET iPlug2::APP)
       target_compile_definitions(iPlug2::APP INTERFACE __WINDOWS_ASIO__)
     endif()
     target_link_libraries(iPlug2::APP INTERFACE 
-      dsound.lib 
       winmm.lib
     )
   elseif(APPLE)

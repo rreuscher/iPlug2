@@ -89,9 +89,13 @@ bool IPlugAPPHost::Init()
     return false;
   }
 #else
+#ifndef APP_MIDI_ONLY
   TryToChangeAudioDriverType(); // will init RTAudio with an API type based on gState->mAudioDriverType
 #endif
+#endif
+#ifndef APP_MIDI_ONLY
   ProbeAudioIO(); // find out what audio IO devs are available and put their IDs in the global variables gAudioInputDevs / gAudioOutputDevs
+#endif
   InitMidi(); // creates RTMidiIn and RTMidiOut objects
   ProbeMidiIO(); // find out what midi IO devs are available and put their names in the global variables gMidiInputDevs / gMidiOutputDevs
   SelectMIDIDevice(ERoute::kInput, mState.mMidiInDev.Get());
@@ -302,6 +306,7 @@ void IPlugAPPHost::UpdateINI()
   char buf[STRBUFSZ]; // temp buffer for writing integers to profile strings
   const char* ini = mINIPath.Get();
 
+#ifndef APP_MIDI_ONLY
   sprintf(buf, "%u", mState.mAudioDriverType);
   WritePrivateProfileString("audio", "driver", buf, ini);
 
@@ -325,6 +330,7 @@ void IPlugAPPHost::UpdateINI()
 
   str.SetFormatted(32, "%i", mState.mAudioSR);
   WritePrivateProfileString("audio", "sr", str.Get(), ini);
+#endif
 
   WritePrivateProfileString("midi", "indev", mState.mMidiInDev.Get(), ini);
   WritePrivateProfileString("midi", "outdev", mState.mMidiOutDev.Get(), ini);
@@ -335,6 +341,7 @@ void IPlugAPPHost::UpdateINI()
   WritePrivateProfileString("midi", "outchan", buf, ini);
 }
 
+#ifndef APP_MIDI_ONLY
 std::string IPlugAPPHost::GetAudioDeviceName(uint32_t deviceID) const
 {
   auto str = mDAC->getDeviceInfo(deviceID).name;
@@ -374,6 +381,7 @@ std::optional<uint32_t> IPlugAPPHost::GetAudioDeviceID(const char* deviceNameToT
   
   return std::nullopt;
 }
+#endif // APP_MIDI_ONLY
 
 int IPlugAPPHost::GetMIDIPortNumber(ERoute direction, const char* nameToTest) const
 {
@@ -415,6 +423,7 @@ int IPlugAPPHost::GetMIDIPortNumber(ERoute direction, const char* nameToTest) co
   return -1;
 }
 
+#ifndef APP_MIDI_ONLY
 void IPlugAPPHost::ProbeAudioIO()
 {
   mAudioInputDevIDs.clear();
@@ -454,6 +463,7 @@ void IPlugAPPHost::ProbeAudioIO()
     }
   }
 }
+#endif // APP_MIDI_ONLY
 
 void IPlugAPPHost::ProbeMidiIO()
 {
@@ -520,6 +530,7 @@ bool IPlugAPPHost::MIDISettingsInStateAreEqual(AppState& os, AppState& ns)
   return true;
 }
 
+#ifndef APP_MIDI_ONLY
 bool IPlugAPPHost::TryToChangeAudioDriverType()
 {
   CloseAudio();
@@ -641,9 +652,34 @@ bool IPlugAPPHost::TryToChangeAudio()
 
   return false;
 }
+#else
+// R2Pins (MasterK): no audio device, the plug-in is called by a clock of the app itself
+bool IPlugAPPHost::TryToChangeAudio()
+{
+  if (mNoIO || IsScreenshotMode())
+    return true;
+
+  CloseAudio();
+
+  mSampleRate = 48000.;
+  mIPlug->SetBlockSize(APP_SIGNAL_VECTOR_SIZE);
+  mIPlug->SetSampleRate(mSampleRate);
+  mIPlug->OnReset();
+
+  mClock.Start(APP_SIGNAL_VECTOR_SIZE / mSampleRate, [this]() {
+    std::lock_guard<std::mutex> lock(mMidiDeviceMutex);
+    mIPlug->AppProcess(nullptr, nullptr, APP_SIGNAL_VECTOR_SIZE);
+  });
+
+  return true;
+}
+#endif // APP_MIDI_ONLY
 
 bool IPlugAPPHost::SelectMIDIDevice(ERoute direction, const char* pPortName)
 {
+#ifdef APP_MIDI_ONLY
+  std::lock_guard<std::mutex> lock(mMidiDeviceMutex); // not while the plug-in sends
+#endif
   int port = GetMIDIPortNumber(direction, pPortName);
 
   if (direction == ERoute::kInput)
@@ -740,6 +776,7 @@ bool IPlugAPPHost::SelectMIDIDevice(ERoute direction, const char* pPortName)
   return false;
 }
 
+#ifndef APP_MIDI_ONLY
 void IPlugAPPHost::CloseAudio()
 {
   if (mDAC && mDAC->isStreamOpen())
@@ -825,6 +862,12 @@ bool IPlugAPPHost::InitAudio(uint32_t inID, uint32_t outID, uint32_t sr, uint32_
 
   return true;
 }
+#else
+void IPlugAPPHost::CloseAudio()
+{
+  mClock.Stop();
+}
+#endif // APP_MIDI_ONLY
 
 bool IPlugAPPHost::InitMidi()
 {
@@ -860,6 +903,7 @@ bool IPlugAPPHost::InitMidi()
   return true;
 }
 
+#ifndef APP_MIDI_ONLY
 void ApplyFades(double *pBuffer, int nChans, int nFrames, bool down)
 {
   for (int i = 0; i < nChans; i++)
@@ -945,6 +989,7 @@ int IPlugAPPHost::AudioCallback(void* pOutputBuffer, void* pInputBuffer, uint32_
 
   return 0;
 }
+#endif // APP_MIDI_ONLY
 
 // static
 void IPlugAPPHost::MIDICallback(double deltatime, std::vector<uint8_t>* pMsg, void* pUserData)
@@ -978,8 +1023,10 @@ void IPlugAPPHost::MIDICallback(double deltatime, std::vector<uint8_t>* pMsg, vo
   }
 }
 
+#ifndef APP_MIDI_ONLY
 // static
 void IPlugAPPHost::ErrorCallback(RtAudioErrorType type, const std::string &errorText)
 {
   std::cerr << "\nerrorCallback: " << errorText << "\n\n";
 }
+#endif // APP_MIDI_ONLY
