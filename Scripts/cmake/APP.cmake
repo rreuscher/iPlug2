@@ -54,6 +54,7 @@ if(NOT TARGET iPlug2::APP)
     APP_API 
     IPLUG_EDITOR=1 
     IPLUG_DSP=1
+    RTMIDI_DO_NOT_ENSURE_UNIQUE_PORTNAMES # IPlugAPPHost::MIDIPortNames does it
   )
   
   if(WIN32)

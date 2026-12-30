@@ -383,6 +383,29 @@ std::optional<uint32_t> IPlugAPPHost::GetAudioDeviceID(const char* deviceNameToT
 }
 #endif // APP_MIDI_ONLY
 
+// R2Pins (MasterK): the names as the system gives them. RtMidi puts the port number behind every name on Windows: that looks like
+// another device, and the saved name is no longer found when some other device is switched on or off. Only equal names get a number
+std::vector<std::string> IPlugAPPHost::MIDIPortNames(ERoute direction) const
+{
+  RtMidi* pMidi = direction == ERoute::kInput ? static_cast<RtMidi*>(mMidiIn.get()) : static_cast<RtMidi*>(mMidiOut.get());
+  std::vector<std::string> names;
+
+  if (!pMidi)
+    return names;
+
+  const unsigned int n = pMidi->getPortCount();
+  for (unsigned int i = 0; i < n; i++)
+  {
+    const std::string name = pMidi->getPortName(i);
+    std::string unique = name;
+    for (int k = 2; std::find(names.begin(), names.end(), unique) != names.end(); k++)
+      unique = name + " (" + std::to_string(k) + ")";
+    names.push_back(unique);
+  }
+
+  return names;
+}
+
 int IPlugAPPHost::GetMIDIPortNumber(ERoute direction, const char* nameToTest) const
 {
   int start = 1;
@@ -398,9 +421,10 @@ int IPlugAPPHost::GetMIDIPortNumber(ERoute direction, const char* nameToTest) co
     if (nameStrView == "virtual input") return 1;
   #endif
     
-    for (int i = 0; i < mMidiIn->getPortCount(); i++)
+    const auto names = MIDIPortNames(direction);
+    for (int i = 0; i < static_cast<int>(names.size()); i++)
     {
-      if (nameStrView == mMidiIn->getPortName(i).c_str())
+      if (nameStrView == names[i])
         return (i + start);
     }
   }
@@ -413,9 +437,10 @@ int IPlugAPPHost::GetMIDIPortNumber(ERoute direction, const char* nameToTest) co
     if (nameStrView == "virtual output") return 1;
   #endif
   
-    for (int i = 0; i < mMidiOut->getPortCount(); i++)
+    const auto names = MIDIPortNames(direction);
+    for (int i = 0; i < static_cast<int>(names.size()); i++)
     {
-      if (nameStrView == mMidiOut->getPortName(i).c_str())
+      if (nameStrView == names[i])
         return (i + start);
     }
   }
@@ -475,20 +500,14 @@ void IPlugAPPHost::ProbeMidiIO()
     mMidiInputDevNames.clear();
     mMidiOutputDevNames.clear();
 
-    int nInputPorts = mMidiIn->getPortCount();
-
     mMidiInputDevNames.push_back(OFF_TEXT);
 
 #ifdef OS_MAC
     mMidiInputDevNames.push_back("virtual input");
 #endif
 
-    for (int i=0; i<nInputPorts; i++)
-    {
-      mMidiInputDevNames.push_back(mMidiIn->getPortName(i));
-    }
-
-    int nOutputPorts = mMidiOut->getPortCount();
+    for (const auto& name : MIDIPortNames(ERoute::kInput))
+      mMidiInputDevNames.push_back(name);
 
     mMidiOutputDevNames.push_back(OFF_TEXT);
 
@@ -496,11 +515,8 @@ void IPlugAPPHost::ProbeMidiIO()
     mMidiOutputDevNames.push_back("virtual output");
 #endif
 
-    for (int i=0; i<nOutputPorts; i++)
-    {
-      mMidiOutputDevNames.push_back(mMidiOut->getPortName(i));
-      //This means the virtual output port wont be added as an input
-    }
+    for (const auto& name : MIDIPortNames(ERoute::kOutput))
+      mMidiOutputDevNames.push_back(name); //This means the virtual output port wont be added as an input
   }
 }
 
@@ -675,7 +691,42 @@ bool IPlugAPPHost::TryToChangeAudio()
 }
 #endif // APP_MIDI_ONLY
 
+// R2Pins (MasterK): RtMidi throws when a port can't be opened. On Windows most MIDI drivers let only one program use a port
 bool IPlugAPPHost::SelectMIDIDevice(ERoute direction, const char* pPortName)
+{
+  bool& failed = direction == ERoute::kInput ? mMidiInFailed : mMidiOutFailed;
+  failed = false;
+
+  try
+  {
+    return OpenMIDIDevice(direction, pPortName);
+  }
+  catch (const RtMidiError& error)
+  {
+    DBGMSG("%s", error.what());
+    failed = true;
+    mMidiError.Set(error.what());
+    return false;
+  }
+}
+
+bool IPlugAPPHost::ShowMIDIErrors(HWND hwnd)
+{
+  WDL_String msg;
+  if (mMidiInFailed)
+    msg.AppendFormatted(1024, "The MIDI input \"%s\" could not be opened.\n", mState.mMidiInDev.Get());
+  if (mMidiOutFailed)
+    msg.AppendFormatted(1024, "The MIDI output \"%s\" could not be opened.\n", mState.mMidiOutDev.Get());
+  if (!msg.GetLength())
+    return false;
+
+  msg.Append("\nAnother program may be using it. Close that program, then open the settings here and click OK to try again.");
+  msg.AppendFormatted(1024, "\n\n(%s)", mMidiError.Get());
+  MessageBox(hwnd, msg.Get(), PLUG_NAME, MB_OK);
+  return true;
+}
+
+bool IPlugAPPHost::OpenMIDIDevice(ERoute direction, const char* pPortName)
 {
 #ifdef APP_MIDI_ONLY
   std::lock_guard<std::mutex> lock(mMidiDeviceMutex); // not while the plug-in sends

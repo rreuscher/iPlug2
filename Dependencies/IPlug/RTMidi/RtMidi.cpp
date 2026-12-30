@@ -2571,7 +2571,10 @@ void MidiInWinMM :: openPort( unsigned int portNumber, const std::string &/*port
                                 (DWORD_PTR)&inputData_,
                                 CALLBACK_FUNCTION );
   if ( result != MMSYSERR_NOERROR ) {
-    errorString_ = "MidiInWinMM::openPort: error creating Windows MM MIDI input port.";
+    // R2Pins (MasterK): with what Windows says about it
+    char text[MAXERRORLENGTH] = "";
+    midiInGetErrorTextA( result, text, MAXERRORLENGTH );
+    errorString_ = std::string( "Windows error " ) + std::to_string( result ) + ": " + text;
     error( RtMidiError::DRIVER_ERROR, errorString_ );
     return;
   }
@@ -2800,7 +2803,10 @@ void MidiOutWinMM :: openPort( unsigned int portNumber, const std::string &/*por
                                  (DWORD)NULL,
                                  CALLBACK_NULL );
   if ( result != MMSYSERR_NOERROR ) {
-    errorString_ = "MidiOutWinMM::openPort: error creating Windows MM MIDI output port.";
+    // R2Pins (MasterK): with what Windows says about it
+    char text[MAXERRORLENGTH] = "";
+    midiOutGetErrorTextA( result, text, MAXERRORLENGTH );
+    errorString_ = std::string( "Windows error " ) + std::to_string( result ) + ": " + text;
     error( RtMidiError::DRIVER_ERROR, errorString_ );
     return;
   }

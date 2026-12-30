@@ -43,6 +43,7 @@ using namespace igraphics;
 #endif
 
 #define IDT_SCREENSHOT_TIMER 1001
+#define IDT_MIDI_ERROR_TIMER 1003
 #ifdef OS_LINUX
 #define IDT_OPENWINDOW_TIMER 1002
 static bool sPlugWindowOpen = false; // guards WM_SIZE before plugin window is ready
@@ -336,7 +337,8 @@ WDL_DLGRET IPlugAPPHost::PreferencesDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wPar
     if (idx < 0 || idx >= static_cast<LRESULT>(names.size()) || names[static_cast<size_t>(idx)] == name.Get())
       return;
     name.Set(names[static_cast<size_t>(idx)].c_str());
-    _this->SelectMIDIDevice(direction, name.Get());
+    if (!_this->SelectMIDIDevice(direction, name.Get()))
+      _this->ShowMIDIErrors(hwndDlg);
   };
 
   switch (uMsg)
@@ -354,6 +356,9 @@ WDL_DLGRET IPlugAPPHost::PreferencesDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wPar
       switch (LOWORD(wParam))
       {
         case IDOK:
+          // once more: the other program may be closed by now
+          if (_this->mMidiInFailed) _this->SelectMIDIDevice(ERoute::kInput, mState.mMidiInDev.Get());
+          if (_this->mMidiOutFailed) _this->SelectMIDIDevice(ERoute::kOutput, mState.mMidiOutDev.Get());
           EndDialog(hwndDlg, IDOK); // MainDlgProc saves the settings
           break;
         case IDCANCEL:
@@ -730,6 +735,10 @@ WDL_DLGRET IPlugAPPHost::MainDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPA
       ShowWindow(hwndDlg, SW_SHOW);
 #endif
 
+      // R2Pins (MasterK): a MIDI device that could not be opened at the start, told once the window is there
+      if (pAppHost->mMidiInFailed || pAppHost->mMidiOutFailed)
+        SetTimer(hwndDlg, IDT_MIDI_ERROR_TIMER, 500, nullptr);
+
       // If in screenshot mode, start timer to take screenshot after UI initializes
       if (pAppHost->IsScreenshotMode())
       {
@@ -774,6 +783,12 @@ WDL_DLGRET IPlugAPPHost::MainDlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPA
         return 0;
       }
 #endif
+      if (wParam == IDT_MIDI_ERROR_TIMER)
+      {
+        KillTimer(hwndDlg, IDT_MIDI_ERROR_TIMER);
+        pAppHost->ShowMIDIErrors(hwndDlg);
+        return 0;
+      }
       if (wParam == IDT_SCREENSHOT_TIMER)
       {
         KillTimer(hwndDlg, IDT_SCREENSHOT_TIMER);

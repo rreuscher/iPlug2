@@ -256,7 +256,12 @@ public:
   bool TryToChangeAudioDriverType();
 #endif
   bool TryToChangeAudio();
+  /** Opens a MIDI device, or none for "off"
+   * @return false if it can't be opened, see ShowMIDIErrors() */
   bool SelectMIDIDevice(ERoute direction, const char* portName);
+  /** Tells the user which chosen MIDI devices could not be opened
+   * @return true if there were any */
+  bool ShowMIDIErrors(HWND hwnd);
   
 #ifndef APP_MIDI_ONLY
   static int AudioCallback(void* pOutputBuffer, void* pInputBuffer, uint32_t nFrames, double streamTime, RtAudioStreamStatus status, void* pUserData);
@@ -271,6 +276,12 @@ public:
 
   IPlugAPP* GetPlug() { return mIPlug.get(); }
 private:
+  bool OpenMIDIDevice(ERoute direction, const char* portName); // throws RtMidiError
+  std::vector<std::string> MIDIPortNames(ERoute direction) const;
+
+  bool mMidiInFailed = false;
+  bool mMidiOutFailed = false;
+  WDL_String mMidiError; // what the system said about the last one
   std::unique_ptr<IPlugAPP> mIPlug = nullptr;
 #ifndef APP_MIDI_ONLY
   std::unique_ptr<RtAudio> mDAC = nullptr;
